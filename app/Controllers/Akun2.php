@@ -58,11 +58,27 @@ class Akun2 extends ResourceController
      */
     public function create()
     {
-        $data = $this->request->getPost();
+        $kode_akun2 = trim((string) $this->request->getVar('kode_akun2'));
+        $kode_akun1 = trim((string) $this->request->getVar('kode_akun1'));
+
+        if (!ctype_digit($kode_akun2) || strlen($kode_akun2) != 2) {
+            return redirect()->to(site_url('akun2'))->with('error', 'Kode akun 2 harus 2 digit angka.');
+        }
+
+        $akun1 = $this->db->table('akun1s')->where('kode_akun1', $kode_akun1)->countAllResults();
+        if ($akun1 <= 0) {
+            return redirect()->to(site_url('akun2'))->with('error', 'Kode akun 1 (' . $kode_akun1 . ') tidak ditemukan.');
+        }
+
+        $sudahada = $this->db->table('akun2s')->where('kode_akun2', $kode_akun2)->countAllResults();
+        if ($sudahada > 0) {
+            return redirect()->to(site_url('akun2'))->with('error', 'Kode akun 2 ' . $kode_akun2 . ' sudah dipakai.');
+        }
+
         $data = [
-            'kode_akun2' => $this->request->getVar('kode_akun2'),
+            'kode_akun2' => $kode_akun2,
             'nama_akun2' => $this->request->getVar('nama_akun2'),
-            'kode_akun1' => $this->request->getVar('kode_akun1'),
+            'kode_akun1' => $kode_akun1,
         ];
         $this->db->table('akun2s')->insert($data);
         return redirect()->to(site_url('akun2'))->with('success', 'Data Berhasil di Simpan');
@@ -98,12 +114,78 @@ class Akun2 extends ResourceController
      */
     public function update($id = null)
     {
-        $data = [
-            'kode_akun2' => $this->request->getVar('kode_akun2'),
-            'nama_akun2' => $this->request->getVar('nama_akun2'),
-            'kode_akun1' => $this->request->getVar('kode_akun1'),
-        ];
-        $this->db->table('akun2s')->where(['id_akun2' => $id])->update($data);
+        $akun2 = $this->objAkun2->find($id);
+        if (!$akun2) {
+            throw \CodeIgniter\Exceptions\PageNotFoundException::forPageNotFound();
+        }
+
+        $kode_akun2 = trim((string) $this->request->getVar('kode_akun2'));
+        $kode_akun1 = trim((string) $this->request->getVar('kode_akun1'));
+
+        if (!ctype_digit($kode_akun2) || strlen($kode_akun2) != 2) {
+            return redirect()->to(site_url('akun2'))->with('error', 'Kode akun 2 harus 2 digit angka.');
+        }
+
+        $akun1 = $this->db->table('akun1s')->where('kode_akun1', $kode_akun1)->countAllResults();
+        if ($akun1 <= 0) {
+            return redirect()->to(site_url('akun2'))->with('error', 'Kode akun 1 (' . $kode_akun1 . ') tidak ditemukan.');
+        }
+
+        $sudahada = $this->db->table('akun2s')
+            ->where('kode_akun2', $kode_akun2)
+            ->where('id_akun2 !=', $id)
+            ->countAllResults();
+        if ($sudahada > 0) {
+            return redirect()->to(site_url('akun2'))->with('error', 'Kode akun 2 ' . $kode_akun2 . ' sudah dipakai.');
+        }
+
+        $kode_lama = (string) $akun2->kode_akun2;
+        $anak = $this->db->table('akun3s')->where('kode_akun2', $kode_lama)->get()->getResult();
+
+        if ($kode_lama !== $kode_akun2) {
+            foreach ($anak as $row) {
+                $kode_anak_baru = $kode_akun2 . substr((string) $row->kode_akun3, 2);
+                $bentrok = $this->db->table('akun3s')
+                    ->where('kode_akun3', $kode_anak_baru)
+                    ->where('id_akun3 !=', $row->id_akun3)
+                    ->countAllResults();
+                if ($bentrok > 0) {
+                    return redirect()->to(site_url('akun2'))->with('error', 'Gagal: kode akun 3 ' . $kode_anak_baru . ' sudah dipakai akun lain.');
+                }
+            }
+        }
+
+        $this->db->transBegin();
+        try {
+            foreach ($anak as $row) {
+                $kode_anak_lama = (string) $row->kode_akun3;
+                $kode_anak_baru = ($kode_lama !== $kode_akun2)
+                    ? $kode_akun2 . substr($kode_anak_lama, 2)
+                    : $kode_anak_lama;
+
+                if ($kode_anak_lama !== $kode_anak_baru) {
+                    $this->db->table('tbl_nilai')->where('kode_akun3', $kode_anak_lama)->update(['kode_akun3' => $kode_anak_baru]);
+                    $this->db->table('tbl_nilaipenyesuaian')->where('kode_akun3', $kode_anak_lama)->update(['kode_akun3' => $kode_anak_baru]);
+                }
+
+                $this->db->table('akun3s')->where('id_akun3', $row->id_akun3)->update([
+                    'kode_akun3' => $kode_anak_baru,
+                    'kode_akun2' => $kode_akun2,
+                    'kode_akun1' => $kode_akun1,
+                ]);
+            }
+
+            $this->db->table('akun2s')->where(['id_akun2' => $id])->update([
+                'kode_akun2' => $kode_akun2,
+                'nama_akun2' => $this->request->getVar('nama_akun2'),
+                'kode_akun1' => $kode_akun1,
+            ]);
+            $this->db->transCommit();
+        } catch (\Throwable $e) {
+            $this->db->transRollback();
+            return redirect()->to(site_url('akun2'))->with('error', 'Gagal mengubah akun: ' . $e->getMessage());
+        }
+
         return redirect()->to(site_url('akun2'))->with('success', 'Data Berhasil di Update');
     }
 
@@ -116,6 +198,16 @@ class Akun2 extends ResourceController
      */
     public function delete($id = null)
     {
+        $akun2 = $this->objAkun2->find($id);
+        if (!$akun2) {
+            throw \CodeIgniter\Exceptions\PageNotFoundException::forPageNotFound();
+        }
+
+        $anak = $this->db->table('akun3s')->where('kode_akun2', $akun2->kode_akun2)->countAllResults();
+        if ($anak > 0) {
+            return redirect()->to(site_url('akun2'))->with('error', 'Akun ' . $akun2->kode_akun2 . ' tidak bisa dihapus karena masih punya akun 3.');
+        }
+
         $this->db->table('akun2s')->where(['id_akun2' => $id])->delete();
         return redirect()->to(site_url('akun2'))->with('success', 'Data Berhasil Di Hapus');
     }

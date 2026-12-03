@@ -71,7 +71,8 @@ class Security extends BaseConfig
      *
      * Regenerate CSRF Token on every submission.
      */
-    public bool $regenerate = true;
+    // false: tombol Cetak PDF submit POST ke tab baru, halaman asal harus tetap memakai token yang sama
+    public bool $regenerate = false;
 
     /**
      * --------------------------------------------------------------------------

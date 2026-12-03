@@ -25,7 +25,7 @@
 <p class="judul">Jurnal Umum</p>
 Periode : <?= date('d F Y', strtotime($tglawal)) . " s/d " . date('d F Y', strtotime($tglakhir)) ?>
 <br />
-<table border="0.1px" class="table tab-bordered">
+<table class="table tab-bordered">
     <thead>
         <tr>
             <td class="aturkiri" width="50">Tanggal</td>

@@ -23,7 +23,7 @@ Periode : <?= date('d F Y', strtotime($tglawal)) . " s/d " . date('d F Y', strto
 <br />
 <br />
 
-<table border="0.1px" class="table table-bordered">
+<table class="table table-bordered">
     <thead>
         <tr>
             <td class="text-center" rowspan="2" width="45px">Tanggal</td>

@@ -133,16 +133,16 @@
                         $kode = substr($kode_akun, 0, 1);
 
                         if ($kode == 4) {
-                            $lb_db = $kres;
-                            $lb_td = $lb_td + $lb_db;
-                        } else {
-                            $lb_db = 0;
-                        }
-                        if ($kode == 5) {
-                            $lb_kr = $debs;
+                            $lb_kr = $kres;
                             $lb_tk = $lb_tk + $lb_kr;
                         } else {
                             $lb_kr = 0;
+                        }
+                        if ($kode == 5) {
+                            $lb_db = $debs;
+                            $lb_td = $lb_td + $lb_db;
+                        } else {
+                            $lb_db = 0;
                         }
 
                         // Neraca

@@ -143,4 +143,153 @@ class ModelTransaksi extends Model
         $query = $sql->getResultObject();
         return $query;
     }
+
+    public function get_saldoakun($tglawal, $tglakhir)
+    {
+        $whereN = '1=1';
+        $whereP = '1=1';
+        $bindsN = [];
+        $bindsP = [];
+
+        if ($tglawal && $tglakhir) {
+            $whereN = 't.tanggal BETWEEN ? AND ?';
+            $whereP = 'p.tanggal BETWEEN ? AND ?';
+            $bindsN = [$tglawal, $tglakhir];
+            $bindsP = [$tglawal, $tglakhir];
+        }
+
+        $sql = "SELECT
+                    a.kode_akun1,
+                    a.kode_akun2,
+                    a.kode_akun3,
+                    a.nama_akun3,
+                    COALESCE(n.debit, 0) + COALESCE(p.debit, 0) AS debit,
+                    COALESCE(n.kredit, 0) + COALESCE(p.kredit, 0) AS kredit
+                FROM akun3s a
+                LEFT JOIN (
+                    SELECT tb.kode_akun3, SUM(tb.debit) AS debit, SUM(tb.kredit) AS kredit
+                    FROM tbl_nilai tb
+                    JOIN tbl_transaksi t ON t.id_transaksi = tb.id_transaksi
+                    WHERE " . $whereN . "
+                    GROUP BY tb.kode_akun3
+                ) n ON n.kode_akun3 = a.kode_akun3
+                LEFT JOIN (
+                    SELECT pb.kode_akun3, SUM(pb.debit) AS debit, SUM(pb.kredit) AS kredit
+                    FROM tbl_nilaipenyesuaian pb
+                    JOIN tbl_penyesuaian p ON p.id_penyesuaian = pb.id_penyesuaian
+                    WHERE " . $whereP . "
+                    GROUP BY pb.kode_akun3
+                ) p ON p.kode_akun3 = a.kode_akun3
+                ORDER BY a.kode_akun3";
+
+        return $this->db->query($sql, array_merge($bindsN, $bindsP))->getResultObject();
+    }
+
+    public function get_neraca($tglawal, $tglakhir)
+    {
+        $whereN = '1=1';
+        $whereP = '1=1';
+        $bindsN = [];
+        $bindsP = [];
+
+        if ($tglawal && $tglakhir) {
+            $whereN = 't.tanggal BETWEEN ? AND ?';
+            $whereP = 'p.tanggal BETWEEN ? AND ?';
+            $bindsN = [$tglawal, $tglakhir];
+            $bindsP = [$tglawal, $tglakhir];
+        }
+
+        $sql = "SELECT
+                    a.kode_akun1,
+                    a.kode_akun2,
+                    a.kode_akun3,
+                    a.nama_akun3,
+                    COALESCE(n.debit, 0) + COALESCE(p.debit, 0) AS debit,
+                    COALESCE(n.kredit, 0) + COALESCE(p.kredit, 0) AS kredit
+                FROM akun3s a
+                LEFT JOIN (
+                    SELECT tb.kode_akun3, SUM(tb.debit) AS debit, SUM(tb.kredit) AS kredit
+                    FROM tbl_nilai tb
+                    JOIN tbl_transaksi t ON t.id_transaksi = tb.id_transaksi
+                    WHERE " . $whereN . "
+                    GROUP BY tb.kode_akun3
+                ) n ON n.kode_akun3 = a.kode_akun3
+                LEFT JOIN (
+                    SELECT pb.kode_akun3, SUM(pb.debit) AS debit, SUM(pb.kredit) AS kredit
+                    FROM tbl_nilaipenyesuaian pb
+                    JOIN tbl_penyesuaian p ON p.id_penyesuaian = pb.id_penyesuaian
+                    WHERE " . $whereP . "
+                    GROUP BY pb.kode_akun3
+                ) p ON p.kode_akun3 = a.kode_akun3
+                WHERE a.kode_akun1 <= 2
+                ORDER BY a.kode_akun3";
+
+        return $this->db->query($sql, array_merge($bindsN, $bindsP))->getResultObject();
+    }
+
+    public function get_aruskas($tglawal, $tglakhir)
+    {
+        $where = '1=1';
+        $binds = [];
+
+        if ($tglawal && $tglakhir) {
+            $where = 't.tanggal BETWEEN ? AND ?';
+            $binds = [$tglawal, $tglakhir];
+        }
+
+        $sql = "SELECT
+                    a.kode_akun3,
+                    t.ketjurnal,
+                    t.tanggal,
+                    n.debit,
+                    n.kredit,
+                    n.id_status
+                FROM tbl_nilai n
+                JOIN tbl_transaksi t ON t.id_transaksi = n.id_transaksi
+                JOIN akun3s a ON a.kode_akun3 = n.kode_akun3
+                WHERE n.kode_akun3 = 1101 AND " . $where . "
+                ORDER BY t.tanggal, n.id_nilai";
+
+        return $this->db->query($sql, $binds)->getResultObject();
+    }
+
+    public function get_saldokas($tglawal, $tglakhir)
+    {
+        $where = '1=1';
+        $binds = [];
+
+        if ($tglawal && $tglakhir) {
+            $where = 't.tanggal BETWEEN ? AND ?';
+            $binds = [$tglawal, $tglakhir];
+        }
+
+        $sql = "SELECT
+                    s.id_status,
+                    s.status,
+                    SUM(n.debit) AS debit,
+                    SUM(n.kredit) AS kredit
+                FROM tbl_nilai n
+                JOIN tbl_transaksi t ON t.id_transaksi = n.id_transaksi
+                JOIN tbl_status s ON s.id_status = n.id_status
+                WHERE n.kode_akun3 = 1101 AND " . $where . "
+                GROUP BY s.id_status, s.status
+                ORDER BY s.id_status";
+
+        return $this->db->query($sql, $binds)->getResultObject();
+    }
+
+    public function get_saldokasawal($tglawal)
+    {
+        if (!$tglawal) {
+            return 0;
+        }
+
+        $sql = "SELECT COALESCE(SUM(n.debit - n.kredit), 0) AS saldo
+                FROM tbl_nilai n
+                JOIN tbl_transaksi t ON t.id_transaksi = n.id_transaksi
+                WHERE n.kode_akun3 = 1101 AND t.tanggal < ?";
+
+        $row = $this->db->query($sql, [$tglawal])->getRowObject();
+        return $row ? (float) $row->saldo : 0;
+    }
 }
