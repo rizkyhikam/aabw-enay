@@ -13,12 +13,14 @@ function hapus(id){
 
 // menu dinamis
 var path = location.pathname.split('/')
+if (path[1] !== undefined && path[1] !== '') {
 var url = location.origin + '/' + path[1]
 $('ul.sidebar-menu li a').each(function(){
 if ($(this).attr('href').indexOf(url) !== -1) {
 $(this).parent().addClass('active').parent().parent('li').addClass('active')
 }
 });
+}
 
 // pagination
 $(document).ready( function () {
