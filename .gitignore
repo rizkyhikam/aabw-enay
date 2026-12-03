@@ -132,3 +132,4 @@ _modules/*
 /aabw-hosting.zip
 /aabw-infinityfree.zip
 /aabw-part*.zip
+!.env.example
